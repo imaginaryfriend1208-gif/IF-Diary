@@ -1,0 +1,143 @@
+/* Butter Hatch tokens. Scoped to the two IF Diary shadow hosts. */
+:host {
+    color-scheme: light;
+    --paper: #f0ead8;
+    --sheet: #f7f5ec;
+    --sticker: #fdfcf7;
+    --ink: #222322;
+    --warm-ink: #38332c;
+    --secondary: #696457;
+    --faint: #aba38c;
+    --hairline: #d9d2bd;
+    --butter: #f8e098;
+    --green: #218871;
+    --brick: #b4533c;
+    --plate-sage: #97a59a;
+    --plate-clay: #d3a48c;
+    --plate-dusk: #9daab4;
+    --plate-plum: #b7a0ab;
+    --plate-straw: #e9d08a;
+    --plate-olive: #aeaa82;
+    --plate-dark: #38332c;
+    --plate-nocturne: #554e43;
+    /* Actual printed pigments remain the same in the night edition. */
+    --pen: #222322;
+    --vellum: #f7f5ec;
+    --scrim: rgb(56 51 44 / 58%);
+
+    --serif: 'IF Diary Lora', Georgia, 'New York', 'PingFang SC', ui-serif, serif;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    --hand: 'Bradley Hand', 'IF Diary Lora', Georgia, serif;
+    --detail: 700 25px/1.23 var(--serif);
+    --title: 700 19px/1.27 var(--serif);
+    --section: 700 17.5px/1.35 var(--serif);
+    --figure: 700 19px/1.23 var(--serif);
+    --row: 700 14px/1.4 var(--serif);
+    --field: 700 16px/1.3 var(--serif);
+    --button: 700 15px/1.35 var(--serif);
+    --tab: italic 14px/1.35 var(--serif);
+    --active-tab: 700 14px/1.35 var(--serif);
+    --aside: italic 13px/1.45 var(--serif);
+    --aside-sm: italic 12.5px/1.45 var(--serif);
+    --small: 700 12.5px/1.4 var(--serif);
+    --serial: italic 9.5px/1.25 var(--serif);
+    --caps: 600 9.5px/1.35 var(--sans);
+    --tracking: 0.105em;
+    --figure-caption: 600 9px/1.35 var(--sans);
+    --comparison: 400 14px/1.6 var(--serif);
+    --auto-label: var(--row);
+    --progress-caption: var(--caps);
+    --item: 700 13.5px/1.3 var(--serif);
+    --micro: 600 8.5px/1.35 var(--sans);
+    --body: 400 15px/1.6 var(--serif);
+    --nav: 500 10.5px/1.25 var(--sans);
+    --note: italic 16px/1.45 var(--hand);
+
+    --max-width: 500px;
+    --panel-height: 728px;
+    --key: 30px;
+    --touch: 44px;
+    --check: 18px;
+    --cta: 38px;
+    --hero-plate: 78px;
+    --detail-plate: 108px;
+    --quill: 68px;
+    --pencil: 60px;
+    --ribbon: 21px;
+    --bar: 4px;
+    --dot: 7px;
+    --space-xs: 4px;
+    --space-sm: 6px;
+    --space-md: 8px;
+    --space-lg: 10px;
+    --space-row: 11px;
+    --inset: 13px;
+    --gutter: 16px;
+    --cta-width: 282px;
+    --avatar: 36px;
+    --field-height: 35px;
+    --signature: italic 14.5px/1.3 var(--serif);
+    --section-gap: 18px;
+    --radius-plate: 7px;
+    --radius-note: 12px;
+    --radius-hero: 15px;
+    --radius-sheet: 16px;
+    --round: 999px;
+    --lean-plate: -3deg;
+    --lean-note: -1.4deg;
+    --hair: 1px solid var(--hairline);
+    --rule: 1.5px solid var(--ink);
+    --sticker-edge: 0.7px solid rgb(34 35 34 / 7%);
+    --plate-edge: 0.7px solid rgb(34 35 34 / 14%);
+    --shadow-plate: 0 3px 5px rgb(56 51 44 / 16%);
+    --shadow-detail: 0 6px 9px rgb(56 51 44 / 20%);
+    --shadow-sticker: 0 7px 12px rgb(56 51 44 / 16%), 0 1px 1.5px rgb(56 51 44 / 6%);
+}
+
+:host([data-appearance='dark']) {
+    color-scheme: dark;
+    --paper: #1e1c19;
+    --sheet: #262320;
+    --sticker: #2e2a26;
+    --ink: #efe8d6;
+    --warm-ink: #e2d7bb;
+    --secondary: #a69f8e;
+    --faint: #908774;
+    --hairline: #514b40;
+    --brick: #ed987b;
+    --scrim: rgb(30 28 25 / 72%);
+    --sticker-edge: 0.7px solid rgb(239 232 214 / 10%);
+}
+
+/* The extension drawer can be much narrower than the device. */
+@container ifdiary (max-width: 402px) {
+    main {
+        --hero-plate: 72px;
+        --detail-plate: 98px;
+        --detail: 700 23px/1.23 var(--serif);
+        --quill: 62px;
+    }
+}
+@container ifdiary (max-width: 360px) {
+    main {
+        --detail-plate: 88px;
+        --quill: 56px;
+        --hero-plate: 66px;
+        --auto-label: var(--active-tab);
+        --progress-caption: var(--micro);
+    }
+}
+@container ifdiary (max-width: 319px) {
+    main {
+        --hero-plate: 58px;
+        --auto-label: var(--item);
+    }
+}
+
+@container ifdiary (max-height: 630px) {
+    main {
+        --hero-plate: 62px;
+        --quill: 54px;
+        --ribbon: 18px;
+    }
+}

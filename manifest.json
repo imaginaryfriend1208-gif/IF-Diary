@@ -1,0 +1,12 @@
+{
+    "display_name": "IF Diary",
+    "loading_order": 52,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "venoverse",
+    "version": "0.3.0",
+    "hooks": { "activate": "init" },
+    "generate_interceptor": "ifDiaryBeforeGeneration"
+}
