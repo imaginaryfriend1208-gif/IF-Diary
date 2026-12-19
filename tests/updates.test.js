@@ -56,14 +56,14 @@ test('distinguish a ZIP, a current checkout and a pending Git update', async () 
 test('permission issues or malformed responses cannot report a successful update', async () => {
     await assert.rejects(
         gitAction('update', local, {}, async () => ({ ok: false, status: 403 })),
-        /quyền/,
+        /permission/,
     );
     await assert.rejects(
         gitAction('update', local, {}, async () => response({})),
-        /không hợp lệ/,
+        /invalid/,
     );
     await assert.rejects(
         gitAction('version', local, {}, async () => ({ ok: false, status: 500 })),
-        /truy cập/,
+        /reach/,
     );
 });

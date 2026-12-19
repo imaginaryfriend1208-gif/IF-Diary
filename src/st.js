@@ -1,5 +1,6 @@
 import { KEY, uid, budget, ranges, describe, owned, expand } from './book.js';
 import { inject, messages, writer } from './prompts.js';
+import { t } from './i18n.js';
 
 export const context = () => globalThis.SillyTavern.getContext();
 export const ownerOf = (c) =>
@@ -11,12 +12,20 @@ export const ownerOf = (c) =>
         : '';
 export function guard(owner) {
     const c = context();
-    if (!owner || ownerOf(c) !== owner) throw Error('Đã chuyển chat. Không áp dụng thao tác này.');
+    if (!owner || ownerOf(c) !== owner) throw Error(t('error.switchedChat'));
     return c;
 }
 
 export function settings(c) {
-    return (c.extensionSettings[KEY] ??= { profile: '', input: 100000, output: 12000, auto: true });
+    const s = (c.extensionSettings[KEY] ??= {
+        profile: '',
+        input: 100000,
+        output: 12000,
+        auto: true,
+        language: 'en',
+    });
+    if (!s.language) s.language = 'en';
+    return s;
 }
 export function profiles(c) {
     try {
@@ -54,7 +63,7 @@ export async function count(c, text, profile) {
     }
     const n = await c.getTokenCountAsync(text, 0);
     if (!Number.isFinite(n) || n <= 0)
-        throw Error('Không đếm được token. Kiểm tra tokenizer của SillyTavern.');
+        throw Error(t('error.tokenCount'));
     return Math.ceil(n);
 }
 
@@ -94,8 +103,8 @@ export async function generate(book, prepared, output, signal) {
     const c = guard(book.owner);
     const { profile, api, total, available, prompt } = prepared;
     if (!profile || !profiles(c).some((p) => p.id === profile.id))
-        throw Error('Hãy chọn một Connection Profile còn hoạt động.');
-    if (total > available) throw Error('Vượt ngân sách đầu vào. Hãy chọn ít tin hơn.');
+        throw Error(t('error.profileActive'));
+    if (total > available) throw Error(t('error.inputBudget'));
     const data = await c.ConnectionManagerRequestService.sendRequest(profile.id, prompt, output, {
         stream: false,
         extractData: false,
@@ -103,7 +112,7 @@ export async function generate(book, prepared, output, signal) {
         signal,
     });
     guard(book.owner);
-    if (signal.aborted) throw Error('Đã hủy lần viết.');
+    if (signal.aborted) throw Error(t('error.writeCancelled'));
     const stop =
         data?.choices?.[0]?.finish_reason ??
         data?.finishReason ??
@@ -111,10 +120,10 @@ export async function generate(book, prepared, output, signal) {
         data?.candidates?.[0]?.finishReason;
     const completion = data?.usage?.completion_tokens ?? data?.usageMetadata?.candidatesTokenCount;
     if (/length|max[_ ]?(tokens|length)|content_filter|safety/i.test(stop) || Number(completion) >= output) {
-        throw Error('Phản hồi đã chạm giới hạn hoặc bị ngắt. Tăng dung lượng sổ rồi thử lại.');
+        throw Error(t('error.responseLimit'));
     }
     const text = (c.extractMessageFromData(data, api) || data?.content || '').trim();
-    if (!text) throw Error('Model trả về nội dung trống. Sổ cũ vẫn được giữ.');
+    if (!text) throw Error(t('error.emptyModel'));
     return text;
 }
 
@@ -129,7 +138,7 @@ async function readSaved(c) {
             group ? { id: c.chatId } : { file_name: c.chatId, avatar_url: char.avatar, ch_name: char.name },
         ),
     });
-    if (!res.ok) throw Error('Không thể kiểm tra bản đã lưu.');
+    if (!res.ok) throw Error(t('error.checkSaved'));
     return res.json();
 }
 
@@ -172,7 +181,7 @@ export async function commit(book, { hide = [], reveal = [] } = {}) {
                     !!data[index + 1].extra?.[KEY]?.hidden !== hidden,
             )
         ) {
-            throw Error('Không xác minh được bản lưu. Hãy tải lại chat trước khi thử lại.');
+            throw Error(t('error.verifySaved'));
         }
         if (changes.length) c.swipe?.refresh?.();
         return saved;
@@ -258,7 +267,7 @@ export function installInjection(templates, getBook, openAI, notify) {
     function fail(dry) {
         verified = false;
         if (!dry && owned(context().chat).length)
-            notify('Chưa xác minh vị trí chèn sổ. Kiểm tra preset hoặc hiện lại tin trong IF Diary.', true);
+            notify(t('notify.verifyInsertionPreset'), true);
     }
     c.eventSource.on(events.CHAT_COMPLETION_PROMPT_READY, (data) => {
         if (!value || currentOwner !== ownerOf(context()) || !Array.isArray(data.chat)) return;

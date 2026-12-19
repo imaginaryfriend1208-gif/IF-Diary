@@ -33,6 +33,7 @@ import {
     settings,
 } from './src/st.js';
 import { mount } from './src/ui.js';
+import { getLocale, setLanguage, t } from './src/i18n.js';
 
 let installed = false;
 export async function init() {
@@ -46,7 +47,7 @@ export async function init() {
     } catch (e) {
         installed = false;
         console.error('[IF Diary]', e);
-        globalThis.toastr?.error('Không khởi động được IF Diary. ' + e.message);
+        globalThis.toastr?.error(t('error.init', { message: e.message }));
     }
 }
 
@@ -57,6 +58,7 @@ export class Diary {
         this.epoch = 0;
         this.sessionDrafts = new Map();
         this.config = settings(context());
+        setLanguage(this.config.language);
         this.placement = installInjection(
             templates,
             () => this.book,
@@ -135,7 +137,7 @@ export class Diary {
             ) {
                 if (owned(c.chat).length) {
                     abort(true);
-                    this.notify('Chưa kiểm tra xong tin đã ẩn. Mở IF Diary và kiểm tra lại chat.', true);
+                    this.notify(t('notify.checkHidden'), true);
                 }
                 return;
             }
@@ -160,10 +162,11 @@ export class Diary {
         this.confirmed = false;
         this.inputs = ['', ''];
         this.placement.sync();
-        this.view.reset();
         const c = context(),
             owner = ownerOf(c);
         this.config = settings(c);
+        setLanguage(this.config.language);
+        this.view.reset();
         if (!owner) {
             this.mode = 'character';
             this.view.render();
@@ -177,9 +180,9 @@ export class Diary {
                 book = await commit(book, { reveal: state.reveal });
                 if (epoch !== this.epoch) return;
                 const used = book.active
-                    ? 'Dùng lại sổ ' + describe(book.active.ranges)
-                    : 'Bắt đầu với sổ trống';
-                this.notify(used + ' · Hiện lại ' + state.reveal.length + ' tin.', false, true);
+                    ? t('notify.reuse', { ranges: describe(book.active.ranges) })
+                    : t('notify.fresh');
+                this.notify(t('notify.reuseReveal', { used, n: state.reveal.length }), false, true);
             }
             if (epoch !== this.epoch) return;
             this.book = book;
@@ -203,7 +206,7 @@ export class Diary {
             if (epoch !== this.epoch) return;
             this.failed = true;
             this.book = null;
-            this.notify('Chưa thể nạp sổ. ' + e.message, true, true);
+            this.notify(t('error.loadBook', { message: e.message }), true, true);
         } finally {
             if (epoch === this.epoch) {
                 this.saving = false;
@@ -221,7 +224,7 @@ export class Diary {
         if (this.prepared && !valid(this.prepared.source, c.chat)) this.confirmed = false;
         if (this.draft && !valid(this.draft, c.chat)) {
             this.setDraft(null);
-            this.notify('Tin nguồn vừa thay đổi. Hãy chọn lại khoảng tin.', true);
+            this.notify(t('notify.sourceChanged'), true);
             this.confirmed = false;
         }
         if (!this.draft && (this.inputs[0] === '' || this.inputs[1] >= c.chat.length)) {
@@ -243,12 +246,12 @@ export class Diary {
         return context().chat;
     }
     get chatName() {
-        return context().chatId || 'Chưa mở cuộc trò chuyện';
+        return context().chatId || t('chat.noChat');
     }
     get characterName() {
         const c = context();
         const group = c.groupId && c.groups?.find((entry) => String(entry.id) === String(c.groupId));
-        return group?.name || c.name2 || 'Sổ tay';
+        return group?.name || c.name2 || t('chat.defaultTitle');
     }
     get injection() {
         return this.book ? inject(this.templates, context(), this.book) : '';
@@ -275,7 +278,11 @@ export class Diary {
     configure(key, value) {
         this.config[key] = value;
         context().saveSettingsDebounced();
-        if (key !== 'appearance') this.refresh();
+        if (key === 'language') {
+            setLanguage(value);
+            this.view.render();
+            this.refresh();
+        } else if (key !== 'appearance') this.refresh();
     }
     setRange(a, b) {
         this.inputs = [a, b];
@@ -311,7 +318,7 @@ export class Diary {
                 return;
             }
             const { indices } = this.selected;
-            if (!indices.length) throw Error('Khoảng đã ghi đủ. Hãy chọn các tin mới.');
+            if (!indices.length) throw Error(t('error.rangeRecorded'));
             source = makeSource(this.book, this.chat, indices, this.mode);
             profileInfo(context(), this.config);
         } catch (e) {
@@ -327,10 +334,9 @@ export class Diary {
                     if (seq !== this.seq) return;
                     this.prepared = { ...result, source };
                     if (result.total > result.available)
-                        this.problem =
-                            'Vượt ' +
-                            (result.total - result.available).toLocaleString('vi-VN') +
-                            ' token. Thu hẹp khoảng tin hoặc tăng context.';
+                        this.problem = t('error.overBudget', {
+                            n: (result.total - result.available).toLocaleString(getLocale()),
+                        });
                 } catch (e) {
                     if (seq === this.seq) this.problem = e.message;
                 }
@@ -346,7 +352,7 @@ export class Diary {
             book = this.book,
             config = { ...this.config };
         const controller = (this.request = new AbortController());
-        this.notify('Đang viết sổ… Bạn có thể tiếp tục xem bản hiện hành.');
+        this.notify(t('notify.writing'));
         this.view.render();
         try {
             const source = rewrite ? this.draft : this.prepared?.source;
@@ -358,12 +364,12 @@ export class Diary {
             if (epoch !== this.epoch || controller.signal.aborted) return;
             checkDraft(this.book, source, this.chat);
             this.setDraft({ ...source, text, limit: config.output, profile: config.profile, editing: false });
-            this.notify('Bản nháp đã sẵn sàng. Chưa có tin nào bị ẩn.');
+            this.notify(t('notify.draftReady'));
             this.view.render(true);
         } catch (e) {
             if (epoch === this.epoch)
                 this.notify(
-                    controller.signal.aborted ? 'Đã dừng viết.' : e.cause?.message || e.message,
+                    controller.signal.aborted ? t('notify.writeStopped') : e.cause?.message || e.message,
                     !controller.signal.aborted,
                 );
         } finally {
@@ -378,7 +384,7 @@ export class Diary {
         this.setDraft(null);
         this.view.closeEditor();
         this.view.render(true);
-        this.notify('Đã bỏ bản nháp.');
+        this.notify(t('notify.draftDiscarded'));
     }
     edit() {
         const b = this.book;
@@ -401,19 +407,19 @@ export class Diary {
         this.saving = true;
         this.view.render();
         const update = async (next, changes = {}) => {
-            if (epoch !== this.epoch) throw Error('Chat đã thay đổi.');
+            if (epoch !== this.epoch) throw Error(t('error.chatChanged'));
             if (next.active && !valid(next.active, guard(next.owner).chat))
-                throw Error('Tin gốc vừa thay đổi. Hãy nạp lại sổ.');
+                throw Error(t('error.sourceChangedReload'));
             const saved = await commit(next, changes);
-            if (epoch !== this.epoch) throw Error('Chat đã thay đổi.');
+            if (epoch !== this.epoch) throw Error(t('error.chatChanged'));
             this.book = saved;
             this.placement.sync();
             return saved;
         };
         try {
             guard(b.owner);
-            if (this.placement.busy) throw Error('Chờ SillyTavern trả lời xong trước khi lưu sổ.');
-            if (b.active && !valid(b.active, this.chat)) throw Error('Sổ đã lệch tin gốc. Hãy nạp lại chat.');
+            if (this.placement.busy) throw Error(t('error.waitForHost'));
+            if (b.active && !valid(b.active, this.chat)) throw Error(t('error.bookDrifted'));
             await fn(b, update);
         } catch (e) {
             if (epoch === this.epoch) this.notify(e.message, true, true);
@@ -430,20 +436,20 @@ export class Diary {
         const pending = indices.filter((i) => !this.chat[i]?.is_system);
         try {
             if (!b.enabled || !(await this.placement.verify())) {
-                throw Error(
-                    'Chưa xác minh vị trí chèn. Kiểm tra Main Prompt và Chat History rồi thử ẩn lại.',
-                );
+                throw Error(t('error.verifyInsertion'));
             }
             const c = guard(b.owner);
-            if (!valid(b.active, c.chat)) throw Error('Tin nguồn vừa thay đổi.');
+            if (!valid(b.active, c.chat)) throw Error(t('error.sourceChanged'));
             await update({ ...b, active: { ...b.active, pendingHide: [] } }, { hide: pending });
             this.notify(
-                pending.length ? 'Đã lưu sổ và ẩn tin ' + caption(pending) + '.' : 'Đã lưu sổ.',
+                pending.length
+                    ? t('notify.savedHidden', { range: caption(pending) })
+                    : t('notify.saved'),
                 false,
                 true,
             );
         } catch (e) {
-            if (this.book?.id === b.id) this.notify('Sổ đã lưu. ' + e.message, true, true);
+            if (this.book?.id === b.id) this.notify(t('notify.savedWith', { message: e.message }), true, true);
         }
     }
     apply() {
@@ -459,7 +465,7 @@ export class Diary {
             );
             guard(b.owner);
             if (size > limit)
-                throw Error('Sổ vượt dung lượng. Rút gọn nội dung hoặc tăng giới hạn trước khi viết lại.');
+                throw Error(t('error.bookTooLarge'));
             checkDraft(b, d, this.chat);
             let next = d.editing ? editCurrent(b, d.parent, text, this.chat) : approve(b, d, this.chat, text);
             const pending =
@@ -473,7 +479,7 @@ export class Diary {
             this.view.closeEditor();
             this.inputs = suggest(this.chat, next.active);
             this.confirmed = false;
-            this.notify('Đã lưu sổ v' + next.active.number + '.', false, !pending.length);
+            this.notify(t('notify.savedVersion', { n: next.active.number }), false, !pending.length);
             if (pending.length) await this.hideAfterSave(next, pending, update);
         });
     }
@@ -484,12 +490,12 @@ export class Diary {
         return this.transaction(async (b, update) => {
             const reveal = this.hidden;
             await update(b, { reveal });
-            this.notify('Đã hiện lại ' + reveal.length + ' tin. Sổ vẫn được giữ.');
+            this.notify(t('notify.revealed', { n: reveal.length }));
         });
     }
     clearBook(confirmedBook) {
         return this.transaction(async (b, update) => {
-            if (b !== confirmedBook) throw Error('Sổ đã thay đổi. Hãy kiểm tra lại trước khi xóa.');
+            if (b !== confirmedBook) throw Error(t('error.bookChangedBeforeDelete'));
             const reveal = this.hidden;
             // Clear the in-memory draft only after the empty book and visibility are verified.
             const next = await update(resetBook(b), { reveal });
@@ -499,16 +505,18 @@ export class Diary {
             this.prepared = null;
             this.confirmed = false;
             this.view.reset();
-            this.notify('Đã xóa sổ của chat này.' + (reveal.length ? ' Đã hiện lại ' + reveal.length + ' tin.' : ''));
+            this.notify(
+                reveal.length
+                    ? t('notify.clearedRevealed', { n: reveal.length })
+                    : t('notify.cleared'),
+            );
         });
     }
     enable(enabled) {
         return this.transaction(async (b, update) => {
             const next = { ...b, enabled };
             await update(next, { reveal: toReveal(next, this.chat) });
-            this.notify(
-                enabled ? 'Đã bật IF Diary cho chat này.' : 'Đã tắt chèn sổ và hiện lại tin do IF Diary ẩn.',
-            );
+            this.notify(enabled ? t('notify.enabled') : t('notify.disabled'));
         });
     }
     pin(id, checked) {
@@ -530,7 +538,7 @@ export class Diary {
             this.inputs = suggest(this.chat, next.active);
             this.confirmed = false;
             this.notify(
-                'Đã khôi phục thành v' + next.active.number + ' · Hiện lại ' + reveal.length + ' tin.',
+                t('notify.restored', { number: next.active.number, n: reveal.length }),
                 false,
                 true,
             );
