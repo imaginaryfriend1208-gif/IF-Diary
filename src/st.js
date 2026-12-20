@@ -199,20 +199,46 @@ export async function commit(book, { hide = [], reveal = [] } = {}) {
     }
 }
 
-export function historyIndex(collection) {
+export function historyIndex(collection, chat) {
     const items = collection?.getCollection?.() ?? [];
-    let index = 0;
+    const pre = [];
+    let found = false;
     for (const item of items) {
         if (!item) continue;
         if (
             item.identifier === 'chatHistory' ||
             item.identifier === 'newMainChat' ||
             /^chatHistory-\d+/.test(item.identifier)
-        )
-            return index;
-        index += item.getChat ? item.getChat().length : Number(Boolean(item.content || item.tool_calls));
+        ) {
+            found = true;
+            break;
+        }
+        const list = item.getChat ? item.getChat() : [item];
+        for (const msg of list) {
+            if (msg && (msg.content || msg.tool_calls)) pre.push(msg.role || 'system');
+        }
     }
-    return -1;
+    if (!found) return -1;
+    if (!Array.isArray(chat)) return pre.length;
+    let ci = 0;
+    for (let pi = 0; pi < pre.length; ) {
+        if (pre[pi] === 'system') {
+            let run = 0;
+            while (pi < pre.length && pre[pi] === 'system') {
+                run++;
+                pi++;
+            }
+            let actual = 0;
+            while (actual < run && ci + actual < chat.length && chat[ci + actual]?.role === 'system') {
+                actual++;
+            }
+            ci += actual;
+        } else {
+            if (ci < chat.length) ci++;
+            pi++;
+        }
+    }
+    return ci;
 }
 
 // Reserve space through SillyTavern's extension prompt. Move that exact block
@@ -271,7 +297,7 @@ export function installInjection(templates, getBook, openAI, notify) {
     }
     c.eventSource.on(events.CHAT_COMPLETION_PROMPT_READY, (data) => {
         if (!value || currentOwner !== ownerOf(context()) || !Array.isArray(data.chat)) return;
-        const i = historyIndex(openAI.promptManager?.messages);
+        const i = historyIndex(openAI.promptManager?.messages, data.chat);
         verified = relocate(data.chat, i, first, last, value);
         if (!verified) fail(data.dryRun);
     });
@@ -285,8 +311,8 @@ export function installInjection(templates, getBook, openAI, notify) {
         const lo = text.indexOf(first),
             hi = text.indexOf(last, lo);
         if (lo < 0 || hi < lo || !pendingText) return fail(data.dryRun);
-        const clean = text.slice(0, lo) + text.slice(hi + last.length);
         const norm = (s) => s.replace(/\r/g, '');
+        const clean = norm(text.slice(0, lo) + text.slice(hi + last.length));
         const target = norm(pendingText);
         let i = clean.lastIndexOf(target);
         if (i < 0) i = clean.lastIndexOf(target.replace(/\n{2,}/g, '\n'));

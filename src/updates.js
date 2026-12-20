@@ -38,8 +38,7 @@ export async function gitAction(action, target, headers, request = fetch) {
     return data.isUpToDate ? 'current' : 'available';
 }
 
-export function mountUpdates(button, preview) {
-    const folder = folderOf(import.meta.url);
+export function mountUpdates(button, preview, folder = folderOf(import.meta.url)) {
     let state,
         target,
         lastCheck = 0;

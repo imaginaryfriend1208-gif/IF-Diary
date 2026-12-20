@@ -46,7 +46,13 @@ export function splitDiary(text) {
         }
         return index;
     });
-    if (lines.some((l) => /^[#*\s-]*off\s+the\s+page\b/i.test(l) && l.trim() !== 'Off the page:')) {
+    if (
+        lines.some((l) => {
+            const trimmed = l.trim();
+            if (trimmed === 'Off the page:') return false;
+            return /^(?:[#*-]+\s*off\s+the\s+page\b|off\s+the\s+page\s*(?::|$))/i.test(trimmed);
+        })
+    ) {
         throw Error(t('error.offThePageLine'));
     }
     const secret = positions[5];
@@ -92,12 +98,21 @@ export function readGM(input) {
         const identity = body.match(/^Identity:[ \t]*(.+)$/m)?.[1]?.trim();
         if (!identity || (body.match(/^Identity:/gm) || []).length !== 1)
             throw Error(t('error.identityLine', { id }));
-        const name = identity.split(/[,|.(]/)[0].trim();
+        const head = identity.split(/[,|(]/)[0].trim();
+        const name = head
+            .replace(
+                /(?<!\b(?:[Dd]r|[Mm]rs?|[Mm][sx]|[Pp]rof|[Ss][tr]|[Jj]r|[Rr]ev|[Gg]en|[Cc]ol|[Cc]apt|[Ll]t|[Ss]gt|[A-Z]))\.\s+[\s\S]*$/,
+                '',
+            )
+            .replace(/\.$/, '')
+            .trim();
         const aliases = (body.match(/^Aliases:[ \t]*(.+)$/m)?.[1] ?? '')
             .split(',')
             .map((s) => s.trim())
             .filter(Boolean);
-        const role = identity.split(/[.!?]/)[0].split(/[,|]/)[1]?.trim() || '';
+        const afterHead = identity.slice(identity.indexOf(head) + head.length);
+        const roleMatch = afterHead.match(/^\s*[,|]\s*([^,|!?]+?)(?:\.(?:\s|$)|[!?]|$)/);
+        const role = roleMatch ? roleMatch[1].trim() : '';
         npcs.set(id, { id, body, block: match[0], name, aliases, role });
         rest = rest.slice(match[0].length).trim();
     }
@@ -129,10 +144,13 @@ export function prepareText(text, mode, previous) {
         ids.set(id, stable);
         changes.push(id + ' → ' + stable + ' · ' + npc.name);
     }
-    text = text.replace(/\bT\d+\b/g, (id) => {
-        if (!ids.has(id)) throw Error(t('error.missingId', { id }));
-        return ids.get(id);
-    });
+    if (ids.size) {
+        text = text.replace(/\[NPC (T\d+)\]/g, (_m, id) => {
+            if (!ids.has(id)) throw Error(t('error.missingId', { id }));
+            return '[NPC ' + ids.get(id) + ']';
+        });
+        text = text.replace(/\b(T\d+)\b/g, (id) => (ids.has(id) ? ids.get(id) : id));
+    }
     readGM(text);
     return { text, changes };
 }
@@ -167,8 +185,9 @@ export function scene(gm, chat, pins = []) {
 }
 
 export function binding(c) {
+    const group = c.groupId && c.groups?.find((g) => String(g.id) === String(c.groupId));
     return {
-        char: c.name2 || c.groups?.find((g) => g.id === c.groupId)?.name || 'GM',
+        char: group?.name || c.name2 || 'GM',
         user: c.name1 || 'User',
     };
 }

@@ -381,7 +381,12 @@ export class Diary {
     }
     discard() {
         if (this.busy) return;
+        const wasEditing = !!this.draft?.editing;
         this.setDraft(null);
+        if (wasEditing) {
+            this.inputs = suggest(this.chat, this.book?.active);
+            this.confirmed = false;
+        }
         this.view.closeEditor();
         this.view.render(true);
         this.notify(t('notify.draftDiscarded'));
@@ -395,6 +400,7 @@ export class Diary {
             text: b.active.text,
             editing: true,
             limit: this.config.output,
+            profile: this.config.profile,
         });
         this.view.render(true);
         this.view.editor();
@@ -461,7 +467,7 @@ export class Diary {
             const size = await count(
                 context(),
                 text,
-                this.offered.find((p) => p.id === d.profile),
+                this.offered.find((p) => p.id === (d.profile || this.config.profile)),
             );
             guard(b.owner);
             if (size > limit)
