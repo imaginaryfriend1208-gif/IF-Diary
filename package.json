@@ -1,6 +1,6 @@
 {
   "name": "if-diary",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "type": "module",
   "description": "Per-chat Character and Game Master continuity books for SillyTavern",

@@ -271,8 +271,7 @@ export function installInjection(templates, getBook, openAI, notify) {
     let value = '',
         currentOwner = '',
         verified = false,
-        pendingText = '',
-        generationActive = false;
+        pendingText = '';
     function sync() {
         const ctx = context(),
             book = getBook();
@@ -320,19 +319,13 @@ export function installInjection(templates, getBook, openAI, notify) {
         data.prompt = clean.slice(0, i) + '\n' + value + '\n' + clean.slice(i);
         verified = true;
     });
-    c.eventSource.on(events.GENERATION_STARTED, (_type, _options, dry) => {
-        if (!dry) generationActive = true;
-        sync();
-    });
-    for (const ev of [events.GENERATION_ENDED, events.GENERATION_STOPPED])
-        c.eventSource.on(ev, () => {
-            generationActive = false;
-        });
+    c.eventSource.on(events.GENERATION_STARTED, sync);
     return {
         sync,
+        // ST's own composer lock. GENERATION_STARTED also fires for slash commands, with no ENDED after it.
         get busy() {
             return (
-                generationActive ||
+                document.body.dataset.generating === 'true' ||
                 (!!context().streamingProcessor && !context().streamingProcessor.isFinished)
             );
         },

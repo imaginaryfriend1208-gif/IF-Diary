@@ -294,3 +294,38 @@ test('installInjection handles GENERATE_BEFORE/AFTER_COMBINE_PROMPTS with CRLF a
         else globalThis.SillyTavern = prevST;
     }
 });
+
+test('placement is busy only while SillyTavern locks the composer', () => {
+    const listeners = new Map();
+    const ctx = {
+        eventTypes: { GENERATION_STARTED: 'gs' },
+        eventSource: { on: (ev, fn) => listeners.set(ev, fn) },
+        setExtensionPrompt() {},
+    };
+    const prevST = globalThis.SillyTavern,
+        prevDocument = globalThis.document;
+    try {
+        globalThis.SillyTavern = { getContext: () => ctx };
+        globalThis.document = { body: { dataset: {} } };
+        const placement = installInjection(templates, () => null, {}, () => {});
+
+        // A slash command such as /hide emits GENERATION_STARTED and never GENERATION_ENDED.
+        listeners.get('gs')('normal', {}, false);
+        assert.equal(placement.busy, false);
+
+        document.body.dataset.generating = 'true';
+        assert.equal(placement.busy, true);
+        delete document.body.dataset.generating;
+        assert.equal(placement.busy, false);
+
+        ctx.streamingProcessor = { isFinished: false };
+        assert.equal(placement.busy, true);
+        ctx.streamingProcessor.isFinished = true;
+        assert.equal(placement.busy, false);
+    } finally {
+        if (prevST === undefined) delete globalThis.SillyTavern;
+        else globalThis.SillyTavern = prevST;
+        if (prevDocument === undefined) delete globalThis.document;
+        else globalThis.document = prevDocument;
+    }
+});
